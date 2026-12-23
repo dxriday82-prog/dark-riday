@@ -1,0 +1,43 @@
+name: Android APK Build
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Unzip and build
+        run: |
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -qo "$z" -d src; fi
+          done
+          f=$(find . -name 'settings.gradle*' | head -n 1)
+          if [ -z "$f" ]; then
+            echo "::error::প্রজেক্ট পাওয়া যায়নি"
+            exit 1
+          fi
+          cd "$(dirname "$f")"
+          if [ -f gradlew ]; then
+            sed -i 's/\r$//' gradlew
+            bash gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
